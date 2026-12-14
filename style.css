@@ -1,0 +1,574 @@
+/* =====================================================
+   DERBY LEGENDS
+   Dark Navy / Gold
+   ===================================================== */
+
+:root {
+  --bg: #0b111a;
+  --panel: #151f2c;
+  --panel-light: #1c2938;
+  --line: #344252;
+  --gold: #c5a568;
+  --gold-light: #e4c98c;
+  --paper: #f1eee6;
+  --muted: #9ba8b6;
+  --green: #8fc6a0;
+  --red: #d68b84;
+  --blue: #91b8df;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 50% 0%, #26374b 0%, transparent 45%),
+    var(--bg);
+  color: var(--paper);
+  font-family:
+    -apple-system,
+    BlinkMacSystemFont,
+    "Noto Sans JP",
+    "Yu Gothic",
+    sans-serif;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* 全体 */
+
+.app-shell {
+  width: 100%;
+  max-width: 680px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 0 13px 28px;
+}
+
+.app-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 13px 2px;
+  border-bottom: 1px solid #ffffff16;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--gold);
+  color: var(--gold-light);
+  font-family: Georgia, serif;
+  font-size: 15px;
+  font-weight: bold;
+}
+
+.brand h1 {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: 13px;
+  letter-spacing: 1.5px;
+}
+
+.brand p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 8px;
+  letter-spacing: 1.4px;
+}
+
+.header-status {
+  color: var(--gold);
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+/* 画面 */
+
+.screen {
+  padding-top: 12px;
+}
+
+.panel {
+  margin: 10px 0;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: linear-gradient(145deg, #1b2938, #121b27);
+  box-shadow: 0 7px 20px #00000020;
+}
+
+/* タイトル */
+
+.hero {
+  min-height: 350px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 30px 10px 20px;
+}
+
+.hero-horse {
+  color: var(--gold);
+  font-size: 65px;
+  line-height: 1;
+  margin-bottom: 16px;
+}
+
+.eyebrow {
+  margin: 0 0 6px;
+  color: var(--gold);
+  font-family: Georgia, serif;
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+
+.hero h2 {
+  margin: 4px 0;
+  font-family: Georgia, serif;
+  font-size: clamp(39px, 12vw, 58px);
+  line-height: 0.95;
+  letter-spacing: 3px;
+}
+
+.hero h2 span {
+  color: var(--gold-light);
+}
+
+.hero-copy {
+  margin-top: 17px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.menu-panel {
+  display: grid;
+  gap: 9px;
+  padding: 12px 4px;
+}
+
+.copyright {
+  margin-top: 32px;
+  color: #65717e;
+  text-align: center;
+  font-family: Georgia, serif;
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+
+/* ボタン */
+
+.primary-button,
+.secondary-button,
+.text-button {
+  width: 100%;
+  min-height: 43px;
+  padding: 10px 13px;
+  border-radius: 7px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.primary-button {
+  border: 1px solid var(--gold);
+  background: linear-gradient(135deg, #d2b77d, #a98a50);
+  color: #17202b;
+}
+
+.primary-button:active {
+  filter: brightness(1.12);
+}
+
+.secondary-button {
+  border: 1px solid var(--line);
+  background: #ffffff08;
+  color: var(--paper);
+}
+
+.text-button {
+  min-height: 36px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.full {
+  display: block;
+}
+
+.bottom-button {
+  margin-top: 18px;
+}
+
+/* ゲーム上部 */
+
+.game-topline {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 3px;
+  color: var(--gold-light);
+  font-size: 12px;
+  font-weight: bold;
+}
+
+/* 馬情報 */
+
+.horse-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.horse-header h2 {
+  margin: 2px 0 7px;
+  font-size: 20px;
+}
+
+.horse-visual {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 65px;
+  height: 65px;
+  border: 1px solid #c5a56855;
+  border-radius: 9px;
+  background: #00000020;
+  font-size: 36px;
+}
+
+.horse-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.horse-tags span {
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+#rarityLabel {
+  color: var(--gold-light);
+}
+
+.ability-heading {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 13px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #ffffff16;
+  font-size: 10px;
+}
+
+.small-muted {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.ability-list {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  padding-top: 8px;
+}
+
+.ability-item {
+  min-width: 0;
+  text-align: center;
+}
+
+.ability-name {
+  color: var(--muted);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.ability-value {
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+}
+
+.ability-cap {
+  color: #7f8c9a;
+  font-size: 8px;
+}
+
+.ability-bar {
+  height: 4px;
+  margin-top: 5px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #ffffff16;
+}
+
+.ability-bar-fill {
+  height: 100%;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #9b7b43, #e3c98e);
+}
+
+.horse-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid #ffffff12;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+/* コメント */
+
+.comment-panel {
+  padding: 10px 12px;
+}
+
+.comment-panel p:last-child {
+  margin: 0;
+  color: #d5d8dd;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+/* パネル見出し */
+
+.panel-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.panel-heading h3,
+.panel h3 {
+  margin: 2px 0 0;
+  font-size: 16px;
+}
+
+.turn-count {
+  color: var(--gold-light);
+  font-size: 10px;
+}
+
+.panel-copy {
+  margin: 9px 0 12px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+/* 結果 */
+
+.result-box {
+  display: grid;
+  gap: 5px;
+  margin: 10px 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #00000020;
+  font-size: 11px;
+}
+
+.result-box strong {
+  color: var(--gold-light);
+  font-size: 13px;
+}
+
+.result-box.great {
+  border-color: var(--gold);
+}
+
+.result-box.success {
+  border-color: #688f75;
+}
+
+.result-box.failure {
+  border-color: #97645f;
+}
+
+.result-gain {
+  color: var(--paper);
+}
+
+.result-date {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+/* トレセン */
+
+.training-fatigue {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 10px;
+  margin: 9px 0;
+  background: #ffffff08;
+  border: 1px solid #ffffff12;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.training-fatigue strong {
+  color: var(--gold-light);
+  font-size: 13px;
+}
+
+.choice-heading {
+  color: var(--gold-light);
+  font-size: 11px;
+  margin: 12px 0 8px;
+}
+
+.training-choice-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.training-choice-button {
+  min-width: 0;
+  min-height: 58px;
+  padding: 9px 7px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #ffffff08;
+  color: var(--paper);
+  text-align: left;
+}
+
+.training-choice-button strong {
+  display: block;
+  font-size: 11px;
+  color: var(--gold-light);
+  margin-bottom: 3px;
+}
+
+.training-choice-button span {
+  display: block;
+  font-size: 9px;
+  color: var(--muted);
+}
+
+.training-choice-button:active {
+  background: #c8a96b25;
+  border-color: var(--gold);
+}
+
+/* 記録 */
+
+.section-heading {
+  padding: 14px 3px;
+}
+
+.section-heading h2 {
+  margin: 0;
+  font-family: Georgia, serif;
+  letter-spacing: 2px;
+}
+
+.records-list {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.record-item {
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.record-item strong {
+  display: block;
+  color: var(--gold-light);
+  font-size: 13px;
+}
+
+.record-item span {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.empty-records {
+  padding: 24px 10px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 11px;
+}
+
+/* 小型スマートフォン */
+
+@media (max-width: 380px) {
+  .app-shell {
+    padding-right: 9px;
+    padding-left: 9px;
+  }
+
+  .panel {
+    padding: 11px;
+  }
+
+  .horse-visual {
+    width: 55px;
+    height: 55px;
+    font-size: 30px;
+  }
+
+  .ability-list {
+    gap: 2px;
+  }
+
+  .ability-name {
+    font-size: 8px;
+  }
+
+  .ability-value {
+    font-size: 11px;
+  }
+}
+
+@media (min-width: 600px) {
+  .training-choice-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

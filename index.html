@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101722">
+  <title>DERBY LEGENDS</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-mark">DL</div>
+        <div>
+          <h1>DERBY LEGENDS</h1>
+          <p>YOUR LEGEND BEGINS HERE</p>
+        </div>
+      </div>
+      <div class="header-status" id="headerStatus">NEW GAME</div>
+    </header>
+
+    <main>
+
+      <!-- タイトル画面 -->
+      <section id="titleScreen" class="screen">
+        <div class="hero">
+          <div class="hero-horse">♞</div>
+          <p class="eyebrow">THE ROAD TO GLORY</p>
+          <h2>DERBY<br><span>LEGENDS</span></h2>
+          <p class="hero-copy">
+            一頭の馬と歩む、競走馬育成シミュレーション。
+          </p>
+        </div>
+
+        <div class="menu-panel">
+          <button id="newGameButton" class="primary-button full">
+            NEW GAME
+          </button>
+          <button id="continueButton" class="secondary-button full" disabled>
+            CONTINUE
+          </button>
+          <button id="recordsButton" class="text-button full">
+            RECORDS
+          </button>
+        </div>
+
+        <p class="copyright">DERBY LEGENDS</p>
+      </section>
+
+      <!-- ゲーム画面 -->
+      <section id="gameScreen" class="screen hidden">
+
+        <div class="game-topline">
+          <span id="phaseTitle">育成牧場</span>
+          <span id="dateLabel">1歳10月</span>
+        </div>
+
+        <!-- 競走馬情報 -->
+        <section class="panel horse-panel">
+          <div class="horse-header">
+            <div>
+              <p class="eyebrow">YOUR HORSE</p>
+              <h2 id="horseName">---</h2>
+              <div class="horse-tags">
+                <span id="rarityLabel">---</span>
+                <span id="growthLabel">---</span>
+                <span id="mutationLabel">---</span>
+              </div>
+            </div>
+            <div class="horse-visual">🐎</div>
+          </div>
+
+          <div class="ability-heading">
+            <span>能力</span>
+            <span class="small-muted">現在値 / 上限</span>
+          </div>
+          <div id="abilityList" class="ability-list"></div>
+
+          <div class="horse-meta">
+            <span id="fatigueLabel">疲労：0</span>
+            <span id="farmTurnLabel">育成 0か月目</span>
+          </div>
+        </section>
+
+        <!-- コメント -->
+        <section class="panel comment-panel">
+          <p class="eyebrow">HORSE REPORT</p>
+          <p id="commentBox">牧場で育成を始めましょう。</p>
+        </section>
+
+        <!-- 牧場育成 -->
+        <section id="farmPanel" class="panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">TRAINING FARM</p>
+              <h3>育成牧場</h3>
+            </div>
+            <span class="turn-count" id="farmStatus">育成中</span>
+          </div>
+
+          <p class="panel-copy">
+            育成スロットを実行して、競走馬としての能力を伸ばしましょう。
+          </p>
+
+          <div id="farmResultBox" class="result-box hidden"></div>
+
+          <button id="farmButton" class="primary-button full">
+            今月の育成を実施
+          </button>
+        </section>
+
+        <!-- 入厩決定 -->
+        <section id="entryPanel" class="panel hidden">
+          <p class="eyebrow">STABLE ENTRY</p>
+          <h3>トレセンへの入厩が決まりました！</h3>
+          <p class="panel-copy" id="entryMessage"></p>
+          <button id="entryContinueButton" class="primary-button full">
+            トレセンへ進む
+          </button>
+        </section>
+
+        <!-- トレセン調教 -->
+        <section id="trainingPanel" class="panel hidden">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">TRAINING CENTER</p>
+              <h3>トレセン調教</h3>
+            </div>
+            <span class="turn-count" id="stableMonthLabel">入厩1か月目</span>
+          </div>
+
+          <p class="panel-copy" id="trainingDescription">
+            今月の調教を実施しましょう。
+          </p>
+
+          <div class="training-fatigue">
+            <span>疲労</span>
+            <strong id="trainingFatigue">0 / 100</strong>
+          </div>
+
+          <div id="trainingChoiceArea" class="hidden">
+            <p class="choice-heading">
+              今月は調教メニューを選択できます。
+            </p>
+            <div id="trainingChoiceList" class="training-choice-list"></div>
+          </div>
+
+          <div id="trainingNormalArea">
+            <button id="trainingButton" class="primary-button full">
+              今月の調教を実施
+            </button>
+          </div>
+
+          <div id="trainingResultBox" class="result-box hidden"></div>
+        </section>
+
+        <!-- デビュー可能 -->
+        <section id="debutPanel" class="panel hidden">
+          <p class="eyebrow">DEBUT AVAILABLE</p>
+          <h3>デビュー戦に出走できます！</h3>
+          <p class="panel-copy" id="debutMessage"></p>
+
+          <button id="debutButton" class="primary-button full">
+            新馬戦へ進む
+          </button>
+
+          <button id="continueTrainingButton" class="secondary-button full">
+            もう少し調教を続ける
+          </button>
+        </section>
+
+        <!-- 進路選択 -->
+        <section id="routePanel" class="panel hidden">
+          <p class="eyebrow">CAREER DECISION</p>
+          <h3>今後の進路</h3>
+          <p class="panel-copy">
+            中央入厩の機会を終えました。地方競馬へ進むか、引退するかを選択してください。
+          </p>
+          <button id="localRouteButton" class="primary-button full">
+            地方競馬へ進む
+          </button>
+          <button id="retireButton" class="secondary-button full">
+            引退する
+          </button>
+        </section>
+
+        <!-- レース未実装の案内 -->
+        <section id="racePanel" class="panel hidden">
+          <p class="eyebrow">RACE</p>
+          <h3>デビュー戦</h3>
+          <p class="panel-copy">
+            レース機能は次の開発フェーズで実装します。
+          </p>
+          <button id="raceBackButton" class="secondary-button full">
+            育成画面へ戻る
+          </button>
+        </section>
+
+        <button id="backToTitleButton" class="text-button full bottom-button">
+          タイトルへ戻る
+        </button>
+      </section>
+
+      <!-- 記録画面 -->
+      <section id="recordsScreen" class="screen hidden">
+        <div class="section-heading">
+          <p class="eyebrow">HISTORY</p>
+          <h2>RECORDS</h2>
+        </div>
+
+        <div id="recordsList" class="records-list"></div>
+
+        <button id="recordsBackButton" class="secondary-button full">
+          戻る
+        </button>
+      </section>
+
+    </main>
+  </div>
+
+<script src="config.js"></script>
+
+<script src="js/horse.js"></script>
+<script src="js/farm.js"></script>
+<script src="js/training.js"></script>
+<script src="js/race.js"></script>
+<script src="js/career.js"></script>
+<script src="js/retirement.js"></script>
+<script src="js/records.js"></script>
+<script src="js/save.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
