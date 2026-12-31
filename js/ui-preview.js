@@ -1,0 +1,117 @@
+(async()=>{try{
+const {career,version,countRaces}=await window.DL_ENGINE;
+const $=id=>document.getElementById(id), main=$('main'),footer=$('footer'),dialog=$('dialog');
+const K=['speed','stamina','power','grit','flex'], labels={speed:'速度',stamina:'持久',power:'力',grit:'根性',flex:'柔軟'},growth={early:'早熟',normal:'普通',sustained:'持続',late:'晩成'},style={front:'逃げ',press:'先行',mid:'差し',close:'追込'},apt={sprint:'短距離',mile:'マイル',middle:'中距離',long:'長距離',turf:'芝',dirt:'ダート'},weather={sunny:'晴',cloudy:'曇',rain:'雨',snow:'雪'},going={firm:'良',good:'稍重',soft:'重',heavy:'不良'},skill={SWIFT:'疾風の脚',HEART:'無尽蔵の心肺',KICK:'鬼脚',FRONT:'逃走本能',SAND:'砂の覇者',GRIT:'不屈の闘志',IRON:'鉄の身体',STAGE:'大舞台の心臓',UNREVEALED:'発現準備中'};
+const routes={AGE_LIMIT_RETIRED:'年齢上限・5歳終了',VOLUNTARY_RETIRED:'自主引退',CENTRAL_UNWON_RETIRED:'中央未勝利・進路決定',CENTRAL_UNWON_LOCAL:'未勝利・地方へ',FARM_LOCAL:'育成牧場から地方へ',FARM_DEADLINE_LOCAL:'入厩期限・地方へ',FARM_RETIRED:'育成終了・引退'};
+const classes=['新馬・未勝利','1勝クラス','2勝クラス','3勝クラス','オープン'];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const date=m=>m===72?'5歳12月終了':Number.isFinite(m)?Math.floor(m/12)+'歳'+(m%12+1)+'月':'—';
+const cash=n=>n>=1e8?(n/1e8).toFixed(2)+'億':Math.round(n/1e4).toLocaleString('ja-JP')+'万';
+const art='./assets/pasture.jpg',story=['./assets/story-birth.jpg','./assets/story-farm.jpg'],sprite='./assets/racehorse.png';
+const sound=new Audio('./assets/underscore.mp3');sound.loop=true;sound.volume=.3;let soundOn=false;
+const storeKey='horse-preview-W2-v01',recordKey='horse-preview-records-v01';
+let session=null,gen=null,state=null,auto=false,busy=false,scheduleId=0,epoch=0,raceFrame=0,raceDone=false,lastSlot=null,dialogView=null,storageOK=true;
+function read(key,def){try{return JSON.parse(localStorage.getItem(key)??'null')??def}catch{storageOK=false;return def}}
+function put(key,data){try{localStorage.setItem(key,JSON.stringify(data));return true}catch{storageOK=false;return false}}
+function save(){if(session)put(storeKey,session)}
+function toast(s){const t=$('toast');t.textContent=s;t.classList.remove('hide');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.add('hide'),1900)}
+function tone(freq=520,duration=.1){if(!soundOn)return;try{const ac=window.__ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(.055,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+duration);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+duration+.01)}catch{}}
+$('sound').onclick=async()=>{if(soundOn){sound.pause();soundOn=false}else{try{await sound.play();soundOn=true}catch{toast('端末の音声設定を確認してください')}}$('sound').textContent=soundOn?'音 ON':'音 OFF'};
+function btn(text,action,kind='primary',data=''){return '<button class="'+kind+'" data-action="'+action+'" '+data+'>'+text+'</button>'}
+function clearTimers(){epoch++;clearTimeout(scheduleId);cancelAnimationFrame(raceFrame);busy=false}
+function closeDialog(){if(dialog.open)dialog.close();dialogView=null}
+function stage(n){return '<div class="stage" aria-label="進行段階">'+['誕生','牧場','厩舎','競走','引退'].map((x,i)=>'<span class="'+(i===n?'on':i<n?'past':'')+'">'+x+'</span>').join('')+'</div>'}
+function head(h){return '<div class="horsehead"><img class="thumb" src="'+art+'" alt=""><div class="horseidentity"><h1>'+esc(session.name)+'</h1><div class="row identityline"><span class="stars">'+'★'.repeat(h.rarity)+'☆'.repeat(5-h.rarity)+'</span><span class="muted">'+(growth[h.growth]??'')+'型 · '+(style[h.style]??'')+'</span></div></div><div class="age">'+date(h.age)+'<small>'+(apt[h.aptitude.primaryDistance]??'')+'</small></div></div>'}
+function abilities(h){return '<section class="card abilities"><div class="row"><h2>能力</h2><span class="muted">各上限300</span></div><div class="stats">'+K.map(k=>'<div class="stat"><span>'+labels[k]+'</span><strong>'+Math.floor(h.stats[k])+'</strong><div class="meter"><i style="width:'+Math.max(0,Math.min(100,h.stats[k]/3))+'%"></i></div></div>').join('')+'</div><div class="fatigue row"><span>疲労 <b>'+Math.round(h.fatigue)+'</b></span><div class="meter"><i style="width:'+h.fatigue+'%;background:'+(h.fatigue>=55?'#b6534d':'#b6a66c')+'"></i></div><span>調子 <b>'+Math.round(h.condition)+'</b></span></div></section>'}
+function aptitude(h){return '<div class="aptitudes"><span class="tag">得意 '+h.aptitude.strong.map(x=>apt[x]??x).join('・')+'</span><span class="tag weak">苦手 '+h.aptitude.weak.map(x=>apt[x]??x).join('・')+'</span></div>'}
+function careerStats(h){return '<div class="summary"><div><b>'+h.starts+'</b><small>出走</small></div><div><b>'+h.wins+'</b><small>勝利</small></div><div><b>'+cash(h.prize)+'</b><small>賞金（円）</small></div></div>'}
+function rare(h){const parts=[];if(h.mutation)parts.push('突然変異');if(h.special)parts.push(skill[h.special]??h.special);return parts.length?'<div class="rareline">✦ '+esc(parts.join(' ／ '))+'</div>':''}
+function phaseInfo(s){return s.type==='birth'?0:s.type==='farm'?1:s.type==='race'?3:s.type==='retired'?4:2}
+function footerSet(){if(!state||state.type==='retired'){footer.classList.add('hide');footer.innerHTML='';return}footer.classList.remove('hide');let control='';if(session.mode==='stable'||state.type==='transfer'||session.localAuto)control=btn(auto?'自動進行を一時停止':'自動進行を再開','autotoggle','ghost');else if(state.type==='farm')control=btn(auto?'牧場の自動育成を停止':'牧場を自動育成','farm-auto','ghost');footer.innerHTML=control+btn('保存・タイトルへ','home','ghost');}
+function displayHome(){clearTimers();closeDialog();auto=false;state=null;gen=null;session=null;lastSlot=null;const saved=read(storeKey,null),rec=read(recordKey,[]);main.className='home-screen';main.innerHTML='<div class="hero homehero"><img src="'+art+'" alt="架空の牧場の競走馬"><div class="overlay"><h1>一頭の物語を<br>育てよう。</h1><p>誕生から引退まで、自分だけの競走馬。</p></div></div><section class="card homecard"><label for="name">馬名（架空名・任意）</label><input id="name" maxlength="16" placeholder="例：ミドリノカナタ" value="ミドリノカナタ"><div class="actions">'+btn('新しい競走馬を誕生させる','new')+(saved&&!saved.completed?btn('保存データから続ける','resume','ghost'):'')+btn('引退馬の記録 ('+rec.length+')','records','ghost')+'</div></section><small class="tiny">開発試作版　研究モデル '+version+'　競走番組 '+countRaces+'件</small>';footerSet()}
+function start(seed,name,steps=[],saved={}){clearTimers();closeDialog();auto=false;lastSlot=null;session={version,seed,name,steps:[],completed:false,mode:['stable','manual'].includes(saved.mode)?saved.mode:null,introCut:saved.introCut===1?1:0,localAuto:!!saved.localAuto};gen=career(seed);state=gen.next().value;for(const action of steps){if(!state||state.type==='retired')throw Error('INVALID_REPLAY');session.steps.push(action);state=gen.next(action).value;}if(state.type==='retired')finish(state);else{if(state.type==='transfer')session.localAuto=true;auto=(session.mode==='stable'&&state.type!=='entry')||session.localAuto;save()}render()}
+function finish(s){session.completed=true;save();const old=read(recordKey,[]);if(!old.some(x=>x.seed===s.seed&&x.name===session.name))old.push({...s,name:session.name});put(recordKey,old.slice(-200));auto=false}
+function next(action={action:'auto'}){if(!state||state.type==='retired')return;clearTimers();closeDialog();session.steps.push(action);const n=gen.next(action);if(n.done)throw Error('UNEXPECTED_END');state=n.value;if(state.type==='entry'){auto=false;lastSlot=null}if(state.type==='transfer'){auto=false;session.localAuto=true}if(state.type==='retired')finish(state);else save();render()}
+function showDialog(title,content,nav=''){dialog.innerHTML='<div class="row dialogtitle"><h2>'+title+'</h2>'+btn('閉じる','close','ghost')+'</div><div class="dialogbody">'+content+'</div>'+nav;if(!dialog.open)dialog.showModal()}
+function paginate(kind,rows,make,title,page=0,per=4,empty='該当する記録はありません。'){const count=Math.max(1,Math.ceil(rows.length/per));page=Math.max(0,Math.min(count-1,page));dialogView={kind,page};showDialog(title,rows.slice(page*per,(page+1)*per).map(make).join('')||'<p class="muted">'+empty+'</p>','<div class="pages">'+btn('前へ','page','ghost','data-page="'+(page-1)+'" '+(page===0?'disabled':''))+'<span>'+(page+1)+' / '+count+'</span>'+btn('次へ','page','ghost','data-page="'+(page+1)+'" '+(page===count-1?'disabled':''))+'</div>')}
+function records(page=0){const rows=read(recordKey,[]).slice().sort((a,b)=>(b.central.prize+(b.local?.prize??0))-(a.central.prize+(a.local?.prize??0)));paginate('records',rows,(r,i)=>'<div class="choice"><div><strong>'+esc(r.name)+'</strong><small>'+growth[r.horse.growth]+'型 / ★'+r.horse.rarity+' / '+(r.central.wins+(r.local?.wins??0))+'勝</small></div><b>'+cash(r.central.prize+(r.local?.prize??0))+'円</b></div>','引退馬の記録',page)}
+function races(page=0){paginate('races',state.options,r=>'<div class="choice"><div><strong>'+esc(r.name)+'</strong><small>'+esc(r.region)+' · '+(apt[r.surface]??'')+' '+r.distance+'m'+(r.day?' · '+r.month+'/'+r.day:'')+'</small></div>'+btn('出走','race','primary','data-id="'+esc(r.id)+'"')+'</div>','出走候補 '+state.options.length+'件',page,4,'今月は出走可能な競走がありません。')}
+function history(page=0){paginate('history',state.history,x=>'<div class="choice"><div><strong>'+esc(x.race.name)+'</strong><small>'+date(x.month)+' · '+(apt[x.race.surface]??'')+' '+(x.race.distance??'')+'m</small></div><b>'+x.rank+'着<br><small>'+cash(x.prize)+'</small></b></div>','生涯の出走記録',page)}
+function training(){dialogView={kind:'training',page:0};showDialog('重点調教を選ぶ','<div class="training-options">'+K.map(k=>btn(labels[k]+'を鍛える','train','ghost','data-stat="'+k+'"')).join('')+'</div>')}
+function render(){
+ if(!state){displayHome();return}
+ const s=state,h=s.horse;
+ main.className='play-screen screen-'+s.type;
+ let html=stage(phaseInfo(s))+head(s.type==='race'?{...h,age:s.result.month}:h);
+ if(s.type==='birth'){
+  const cut=session.introCut;
+  html+='<div class="story-cut cut-'+cut+'"><div class="story-picture" role="img" aria-label="'+(cut?'牧場を歩く若駒':'生まれたばかりの仔馬')+'" style="background-image:url('+story[cut]+')"></div><div class="story-copy"><div class="scene-meta"><span>0'+(cut+1)+' / 02</span><i></i><i class="'+(cut?'active':'')+'"></i></div><h2>'+(cut?'新しい世界へ':'新しい命、誕生')+'</h2><p>'+(cut?'草の香り、広い空。育成牧場で、競走馬への第一歩を踏み出す。':'朝日に包まれ、一頭の仔馬が生まれた。小さな脚が、いつか大舞台へ向かう。')+'</p></div></div>'+aptitude(h)+abilities(h)+'<div class="bottom-action">'+btn(cut?'育成牧場へ':'次の物語へ','story-next')+'</div>';
+ }else if(s.type==='farm'){
+  html+='<section class="card farmcard"><div class="row"><h2>育成牧場</h2><span class="tag">月ごとの育成</span></div><div class="slot-machine"><div class="slot-grid" id="slots">'+K.map(k=>'<div class="reel"><small>'+labels[k]+'</small><b>'+(lastSlot?'+'+lastSlot[k]:'—')+'</b><span class="reel-light"></span></div>').join('')+'</div><div id="slotmessage" class="slotmessage">'+(lastSlot?'前回の成長　合計 ＋'+K.reduce((n,k)=>n+lastSlot[k],0):'5つの能力が同時に成長')+'</div></div>'+btn('スロットを回す','slot','primary','id="spin"')+'</section>'+aptitude(h)+abilities(h)+rare(h);
+ }else if(s.type==='entry'||(s.type==='decision'&&!session.mode&&!session.localAuto)){
+  html+='<div class="hero entryhero"><img src="'+art+'" alt="育成牧場"><div class="overlay"><h2>中央厩舎へ入厩！</h2><p>いよいよ競走生活の始まりです。</p></div></div>'+aptitude(h)+abilities(h)+rare(h)+'<section class="card modecard"><h2>今後の育成方針を決める</h2><button class="modebutton primary" data-action="mode-stable"><strong>厩舎に任せる</strong><small>調教・休養・出走を自動選択</small></button><button class="modebutton ghost" data-action="mode-manual"><strong>手動で管理</strong><small>毎月の調教・休養・出走を選ぶ</small></button></section>';
+ }else if(s.type==='decision'){
+  html+=careerStats(h)+aptitude(h)+abilities(h)+rare(h)+'<section class="card actioncard"><div class="row"><h2>今月の行動</h2><span class="tag">'+classes[h.classIndex]+'</span></div>';
+  if(s.forced)html+='<div class="notice">疲労が高いため休養します。</div>'+btn('休養して進む','next');
+  else if(session.mode==='stable'||session.localAuto)html+='<div class="notice"><b>厩舎主導</b>　調教・休養・出走を自動判断します。</div>'+btn(auto?'厩舎の判断で進行中…':'次の月へ進む','next','primary',auto?'disabled':'');
+  else html+='<div class="actions two">'+btn('出走候補 ('+s.options.length+')','race-list','primary',s.options.length?'':'disabled')+btn('調教する','train-list','ghost')+btn('休養する','rest','ghost')+'</div>';
+  html+='</section>';
+ }else if(s.type==='month'){
+  html+='<section class="card monthcard"><span class="tag">今月の結果</span><h2>'+(s.action==='race'?'出走終了':s.action==='train'?'調教終了':'休養終了')+'</h2><p>'+(s.stat?labels[s.stat]+'を重点的に強化。':s.action==='rest'?'体調を整え、次の出走に備えた。':'競走生活を一歩進めた。')+(s.excluded?' 出走選抜から外れ、別の行動を実施。':'')+'</p>'+(s.event?'<div class="rareline pulse">✦ '+(s.event==='mutation'?'突然変異が発生！':'特殊能力を獲得！')+'</div>':'')+'</section>'+careerStats(h)+aptitude(h)+abilities(h)+rare(h)+'<div class="bottom-action">'+btn('翌月へ','next')+'</div>';
+ }else if(s.type==='race')html+=raceScreen(s);
+ else if(s.type==='transfer')html+='<div class="hero entryhero"><img src="'+art+'" alt=""><div class="overlay"><h2>地方へ移籍</h2><p>新しい競走生活へ。</p></div></div><div class="notice">地方競走と中央復帰の可能性を自動進行で見届けます。</div>'+abilities(h)+'<div class="bottom-action">'+btn('地方の競走生活へ','transfer-go')+'</div>';
+ else if(s.type==='retired'){
+  const c=s.central,l=s.local;html+='<div class="hero endhero"><img src="'+art+'" alt=""><div class="overlay"><h2>おつかれさま。</h2><p>'+esc(l?'地方競走・中央復帰を含む':routes[s.route]??s.route)+'</p></div></div>'+careerStats({starts:c.starts+(l?.starts??0),wins:c.wins+(l?.wins??0),prize:c.prize+(l?.prize??0)})+abilities(h)+rare(h)+'<section class="card endcard"><div class="row"><h2>生涯成績</h2><span class="muted">中央 G1 '+c.g1+'勝</span></div><small>中央 '+c.starts+'戦 '+c.wins+'勝'+(l?' ／ 移籍後 '+l.starts+'戦 '+l.wins+'勝'+(l.returned?'（中央復帰）':''):'')+'</small><div class="actions two">'+btn('出走記録','history','ghost')+btn('JSON保存','export','ghost')+'</div></section><div class="bottom-action">'+btn('タイトルに戻る','home')+'</div>';
+ }
+ main.innerHTML=html;footerSet();if(s.type==='race')animateRace(s);if(auto)schedule();
+}
+const colors=['#d5a84f','#a44d4a','#5b77a0','#b78338','#906c9e','#5197a0','#9b8066','#5e695f'];
+function raceScreen(s){
+ const ids=s.orders.finish.slice().sort((a,b)=>a-b);
+ return '<section class="card racecard"><div class="row racehead"><span class="tag '+(s.race.grade==='G1'?'gold':'')+'">'+esc(s.race.grade==='REGULAR'?'一般':s.race.grade)+'</span><span class="muted">'+date(s.result.month)+' · '+esc(s.race.region)+'</span></div><h2>'+esc(s.race.name)+'</h2><div class="racedetails">'+(apt[s.race.surface]??'')+' '+s.race.distance+'m · '+(weather[s.condition?.weather]??'')+' '+(going[s.condition?.going]??'')+' · 8頭立て</div><div class="race-phase">'+['スタート','中盤','直線','ゴール'].map((p,i)=>'<span id="phase'+i+'">'+p+'</span>').join('')+'</div><div class="race-track '+(s.race.surface==='dirt'?'dirt':'')+'" id="track">'+ids.map((id,i)=>'<div class="lane"><label style="background:'+colors[i]+'">'+(id===1?'自馬':i+1)+'</label><div class="line"><div class="runner '+(id===1?'player':'')+'" data-runner="'+id+'" style="--runner-color:'+colors[i]+';--hue:'+(i*43)+'deg"><img src="'+sprite+'" alt=""><span>'+(i+1)+'</span></div></div></div>').join('')+'</div><div class="raceprogress"><i id="racebar"></i></div><p id="racecomment" aria-live="polite">ゲートが開く！　金枠が自馬。</p><div id="settle" class="hide"><div class="row result-row"><div class="rank-result '+(s.result.rank===1?'win':'')+'">'+s.result.rank+'<small>着</small></div><div class="right"><strong>'+cash(s.result.prize)+'円</strong><small>'+s.result.pop+'番人気'+(s.active?' ／ 特殊能力発動':'')+'</small></div></div><div class="finish8">'+s.orders.finish.map((id,i)=>'<span class="'+(id===1?'player':'')+'">'+(i+1)+'着<br>'+(id===1?'自馬':ids.indexOf(id)+1)+'</span>').join('')+'</div>'+btn('次へ','next')+'</div><div id="skiprow">'+btn('結果へスキップ','skiprace','ghost')+'</div></section>';
+}
+function animateRace(s){
+ raceDone=false;const token=epoch,duration=15000,startAt=performance.now(),phases=['opening','middle','stretch','finish'],times=[0,3200,7500,11300,15000],base=[0,20,46,70,98],runners=Array.from(document.querySelectorAll('.runner'));let lastPhase=-1;
+ function point(id,i){if(i===0)return 0;const rank=s.orders[phases[i-1]].indexOf(id);return Math.max(0,base[i]-rank*(i===4?3.5:1.9))}
+ function tick(now){if(token!==epoch||state!==s||!$('track'))return;const elapsed=Math.min(duration,now-startAt);let leg=0;while(leg<3&&elapsed>=times[leg+1])leg++;const frac=(elapsed-times[leg])/(times[leg+1]-times[leg]);runners.forEach(el=>{const id=+el.dataset.runner;const pos=point(id,leg)+(point(id,leg+1)-point(id,leg))*frac;el.style.left='calc('+pos+'% - '+(pos*.38)+'px)'});
+ $('racebar').style.width=(elapsed/duration*100)+'%';if(leg!==lastPhase){lastPhase=leg;for(let j=0;j<4;j++)$('phase'+j).classList.toggle('on',j<=leg);const rank=leg===0?s.orders.opening.indexOf(1)+1:s.orders[phases[leg-1]].indexOf(1)+1;$('racecomment').textContent=['ゲートが開く！','中盤に突入　自馬 '+rank+'番手','勝負どころ　自馬 '+rank+'番手','最後の直線！　自馬 '+rank+'番手'][leg];tone(430+leg*65)}
+ if(elapsed<duration)raceFrame=requestAnimationFrame(tick);else finishRace(s)
+ }
+ raceFrame=requestAnimationFrame(tick);
+}
+function finishRace(s){
+ if(state!==s||raceDone||!$('settle'))return;raceDone=true;cancelAnimationFrame(raceFrame);$('track').classList.add('ended');let ids=s.orders.finish;
+ document.querySelectorAll('.runner').forEach(el=>{const pos=98-ids.indexOf(+el.dataset.runner)*3.5;el.style.left='calc('+pos+'% - '+(pos*.38)+'px)'});
+ $('racebar').style.width='100%';$('racecomment').textContent='ゴール！　確定 '+s.result.rank+'着';for(let j=0;j<4;j++)$('phase'+j).classList.add('on');$('settle').classList.remove('hide');$('skiprow').classList.add('hide');main.classList.add('race-finished');tone(s.result.rank===1?850:600,.25);if(auto)schedule(1500);
+}
+function slot(){
+ if(busy||state?.type!=='farm')return;busy=true;clearTimeout(scheduleId);const old=state,token=epoch,el=$('slots'),cells=Array.from(el.querySelectorAll('.reel')),spin=$('spin'),message=$('slotmessage');spin.disabled=true;spin.textContent='育成中…';el.classList.add('rolling');message.textContent='成長を抽選中…';let stopped=0;const startAt=performance.now(),interval=setInterval(()=>{if(token!==epoch||state!==old){clearInterval(interval);return}const elapsed=performance.now()-startAt;cells.forEach((cell,i)=>{if(i>=stopped)cell.querySelector('b').textContent='+'+Math.floor((elapsed/70+i*2)%3)});},75);
+ function stop(i){if(token!==epoch||state!==old){clearInterval(interval);return}stopped=i+1;const cell=cells[i],value=old.slot[K[i]];cell.querySelector('b').textContent='+'+value;cell.classList.add('stopped');if(value===2)cell.classList.add('big');tone(480+i*80,.14);if(i===4){clearInterval(interval);el.classList.remove('rolling');const total=K.reduce((n,k)=>n+old.slot[k],0);message.textContent='合計 ＋'+total+'　成長！';message.classList.add('winflash');if(old.event)toast(old.event==='mutation'?'突然変異が発生！':'特殊能力を獲得！');setTimeout(()=>{if(token!==epoch||state!==old)return;lastSlot={...old.slot};busy=false;safe(()=>next())},950)}}
+ cells.forEach((_,i)=>setTimeout(()=>stop(i),650+i*220));
+}
+function schedule(delay){clearTimeout(scheduleId);if(!auto||busy||!state||dialog.open||state.type==='retired'||state.type==='entry'||(state.type==='decision'&&!session.mode&&!session.localAuto)||state.type==='transfer')return;if(state.type==='race'&&!raceDone)return;const token=epoch;scheduleId=setTimeout(()=>{if(token!==epoch||!auto||busy||dialog.open)return;safe(()=>state.type==='farm'?slot():next())},delay??(state.type==='race'?1500:state.type==='month'?650:750))}
+function toggleAuto(){auto=!auto;footerSet();clearTimeout(scheduleId);if(auto)schedule();if(state?.type==='decision'&&session.mode==='stable'&&!busy)render()}
+function safe(fn){try{fn()}catch(e){auto=false;busy=false;console.error(e);toast('処理を停止しました。保存データは保持します。');footerSet()}}
+function act(e){const b=e.target.closest('button[data-action]');if(!b||b.disabled)return;const a=b.dataset.action;safe(()=>{
+ if(a==='close'){closeDialog();if(auto)schedule();return}if(a==='records'){records();return}if(a==='home'){if(state&&!session.completed)save();displayHome();return}
+ if(a==='new'){const old=read(storeKey,null);if(old&&!old.completed&&!confirm('途中の保存データを新しい競走馬で置き換えますか？'))return;start(crypto.getRandomValues(new Uint32Array(1))[0],$('name').value.trim()||'ナナイロノカゼ');return}
+ if(a==='resume'){const s=read(storeKey,null);if(!s||s.version!==version||!Array.isArray(s.steps))throw Error('SAVE_VERSION');start(s.seed,s.name,s.steps,s);return}
+ if(a==='page'){const p=+b.dataset.page;if(dialogView?.kind==='records')records(p);else if(dialogView?.kind==='races')races(p);else if(dialogView?.kind==='history')history(p);return}
+ if(a==='export'){const blob=new Blob([JSON.stringify({...state,name:session.name,version},null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),link=document.createElement('a');link.href=u;link.download='HORSE_CAREER.json';link.click();setTimeout(()=>URL.revokeObjectURL(u),5000);return}
+ if(a==='history'){history();return}if(a==='autotoggle'){toggleAuto();return}
+ if(a==='farm-auto'){auto=!auto;footerSet();b.textContent=auto?'牧場の自動育成を停止':'牧場を自動育成';if(auto)schedule();else clearTimeout(scheduleId);return}
+ if(busy)return;
+ if(a==='story-next'){if(session.introCut===0){session.introCut=1;save();tone(595,.2);render()}else next();return}
+ if(a==='mode-stable'||a==='mode-manual'){session.mode=a==='mode-stable'?'stable':'manual';auto=session.mode==='stable';save();if(state.type==='entry')next();else render();return}
+ if(a==='slot'){slot();return}
+ if(a==='skiprace'){finishRace(state);return}
+ if(a==='transfer-go'){session.localAuto=true;auto=true;save();next();return}
+ if(a==='race-list'){races();return}if(a==='train-list'){training();return}
+ if(a==='next'){next();return}
+ if(a==='train'){next({action:'train',stat:b.dataset.stat});return}
+ if(a==='race'){next({action:'race',id:b.dataset.id});return}
+ if(a==='rest'){next({action:'rest'});return}
+})}
+document.addEventListener('click',act);$('menu').onclick=()=>{clearTimeout(scheduleId);records()};dialog.addEventListener('close',()=>{dialogView=null;if(auto)schedule()});
+displayHome();
+}catch(e){console.error(e);document.getElementById('main').textContent='起動に失敗しました。ページを再読み込みしてください。';}})();
