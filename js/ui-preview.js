@@ -8,11 +8,12 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const date=m=>m===72?'5歳12月終了':Number.isFinite(m)?Math.floor(m/12)+'歳'+(m%12+1)+'月':'—';
 const cash=n=>n>=1e8?(n/1e8).toFixed(2)+'億':Math.round(n/1e4).toLocaleString('ja-JP')+'万';
 const art='./assets/pasture.jpg',farmArt='./assets/farm-panorama.webp',trainingArt='./assets/training-panorama.webp',story=['./assets/story-birth.jpg',farmArt],sprite='./assets/racehorse.png';
-const sound=new Audio('./assets/pasture-theme.mp3?v=20270101r2');sound.loop=true;sound.preload='metadata';sound.volume=.30;
+const gameAudio=window.DL_AUDIO.create();
 const audioKey='horse-preview-sound-v02';let soundOn=true,pageAway=false;
 try{soundOn=localStorage.getItem(audioKey)!=='off'}catch{}
-const syncSound=()=>{const active=soundOn&&!!state&&!document.hidden&&!pageAway;$('sound').textContent=soundOn?'音 ON':'音 OFF';$('sound').setAttribute('aria-pressed',String(soundOn));if(active){if(sound.paused)sound.play().catch(()=>{});}else{sound.pause();if(window.__ac?.state==='running')window.__ac.suspend().catch(()=>{})}};
+const syncSound=()=>{const active=soundOn&&!!state&&!document.hidden&&!pageAway;$('sound').textContent=soundOn?'音 ON':'音 OFF';$('sound').setAttribute('aria-pressed',String(soundOn));if(active)gameAudio.play(state);else gameAudio.silence();};
 document.addEventListener('visibilitychange',syncSound);window.addEventListener('pagehide',()=>{pageAway=true;syncSound()});window.addEventListener('pageshow',()=>{pageAway=false;syncSound()});document.addEventListener('freeze',()=>{pageAway=true;syncSound()});document.addEventListener('resume',()=>{pageAway=false;syncSound()});
+document.addEventListener('pointerdown',()=>{if(soundOn&&state&&!document.hidden&&!pageAway)syncSound()},{passive:true});
 const prefix=['アオノ','シロガネ','ミズノ','ホシノ','カゼノ','ハルノ','ツキノ','ユキノ','ソラノ','ミドリノ','ナナイロ','アサヒノ','コハク','ヒスイ','ルリノ','スズノ','カナデ','ノワール','フルール','リュミエル','ヴェール','フェリス','アステル','セレス','エルノ','モーヴ','オリオン'];
 const suffix=['カナタ','ツバサ','シズク','ヒカリ','サザナミ','ユメ','ミナモ','ハーモニー','オト','ミライ','ブリーズ','パッセ','グレイス','ルーチェ','ステラ','サージ','ノート','リーヴ','アリア','レーヴ','クレール','アヴニール','レイ','ロンド','ノエル','アルク','レーヌ','シエル'];
 function randomName(prev=''){let name;do{const a=crypto.getRandomValues(new Uint32Array(2));name=prefix[a[0]%prefix.length]+suffix[a[1]%suffix.length]}while(name===prev);return name.slice(0,16)}
@@ -23,7 +24,7 @@ function read(key,def){try{return JSON.parse(localStorage.getItem(key)??'null')?
 function put(key,data){try{localStorage.setItem(key,JSON.stringify(data));return true}catch{storageOK=false;return false}}
 function save(){if(session)put(storeKey,session)}
 function toast(s){const t=$('toast');t.textContent=s;t.classList.remove('hide');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.add('hide'),1900)}
-function tone(freq=520,duration=.1){if(!soundOn||document.hidden||pageAway||!state)return;try{const ac=window.__ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(.055,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+duration);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+duration+.01)}catch{}}
+function tone(freq=520,duration=.1){if(soundOn&&state&&!document.hidden&&!pageAway)gameAudio.tone(freq,duration)}
 $('sound').onclick=()=>{soundOn=!soundOn;try{localStorage.setItem(audioKey,soundOn?'on':'off')}catch{}syncSound();if(soundOn&&!state)toast('育成開始時にBGMを再生します')};
 function btn(text,action,kind='primary',data=''){return '<button class="'+kind+'" data-action="'+action+'" '+data+'>'+text+'</button>'}
 function clearTimers(){epoch++;clearTimeout(scheduleId);cancelAnimationFrame(raceFrame);busy=false}
@@ -132,7 +133,7 @@ function render(){
  else if(s.type==='retired'){
   const c=s.central,l=s.local;html+='<div class="hero endhero"><img src="'+art+'" alt=""><div class="overlay"><h2>おつかれさま。</h2><p>'+esc(l?'地方競走・中央復帰を含む':routes[s.route]??s.route)+'</p></div></div>'+careerStats({starts:c.starts+(l?.starts??0),wins:c.wins+(l?.wins??0),prize:c.prize+(l?.prize??0)})+abilities(h)+rare(h)+'<section class="card endcard"><div class="row"><h2>生涯成績</h2><span class="muted">中央 G1 '+c.g1+'勝</span></div><small>中央 '+c.starts+'戦 '+c.wins+'勝'+(l?' ／ 移籍後 '+l.starts+'戦 '+l.wins+'勝'+(l.returned?'（中央復帰）':''):'')+'</small><div class="actions two">'+btn('出走記録','history','ghost')+btn('JSON保存','export','ghost')+'</div></section><div class="bottom-action">'+btn('タイトルに戻る','home')+'</div>';
  }
- main.innerHTML=html;footerSet();fitLayout();if(s.type==='race'&&!session.localAuto)animateRace(s);scheduleAuto();
+ main.innerHTML=html;footerSet();syncSound();fitLayout();if(s.type==='race'&&!session.localAuto)animateRace(s);scheduleAuto();
 }
 const colors=['#d5a84f','#a44d4a','#5b77a0','#b78338','#906c9e','#5197a0','#9b8066','#5e695f'];
 function raceScreen(s){
