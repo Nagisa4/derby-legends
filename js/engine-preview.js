@@ -140,7 +140,7 @@ const condition=R.weatherRace(race,r),rr=R.runRace(field,condition,r),rank=rr.fi
   if(!(farm||central))return;
   const h=structuredClone(original),r=A.rng(A.baseSeed(z)^0x579bcf14);assert.equal(h.wins,0);
   yield {type:"transfer",horse:localHorse(h),route};
-  const start=h.ageMonths;const simpleLocal=ui.rules==='r4';let milestoneShown=false;let last=start;let starts=0,wins=0,top3=0,prize=0,level=0;const history=[];
+  const start=h.ageMonths;const simpleLocal=['r4','r6'].includes(ui.rules);let milestoneShown=false;let last=start;let starts=0,wins=0,top3=0,prize=0,level=0;const history=[];
   let returned=false,returnMonth=null,returnWins=0,returnStarts=0,localOrdWins=0,gradeStarts=0,gradeWins=0,narStarts=0,narWins=0,returnGradeStarts=0,returnGradeWins=0,localRegularStarts=0,lastNamed=-100,qual=0;
   const routeRng=Q?A.rng(A.baseSeed(z)^0x3e14dd27):null;
   const origin=summary.byOrigin[route]??={n:0,starters:0,winners:0,starts:0,wins:0,prizeYen:0};
@@ -4579,7 +4579,7 @@ function regularOptions(h){
 
    rows.push({
     id:'REG-'+h.ageMonths+'-'+surface+'-'+distance,
-    name:'REGULAR',
+    name:c===0?(key.startsWith('new')?'新馬':'未勝利'):['','1勝クラス','2勝クラス','3勝クラス'][c],
     grade:'regular',
     region:'JRA',
     month,
@@ -5346,7 +5346,7 @@ function* career(z,ui={}){
   let lastRace=-100;let lastTrain=h.ageMonths;const entryMonth=h.ageMonths;
 
   while(h.ageMonths<F.retirement){
-   const mandatoryTraining=ui.rules==='r4'&&h.ageMonths<entryMonth+2;
+   const mandatoryTraining=['r4','r6'].includes(ui.rules)&&h.ageMonths<entryMonth+2;
    if(
     !mandatoryTraining&&h.ageMonths>=F.deadline&&h.wins===0
    ){
@@ -5371,7 +5371,7 @@ function* career(z,ui={}){
    Deep.nextMonth(h,lastRace,calGap(h),A.q);
    const allowedRace=!mandatoryTraining&&h.fatigue<(A.q.autoRestFatigue??65)&&h.ageMonths>=29&&h.ageMonths-lastRace>=calGap(h);
    const manualRows=allowedRace?raceOptions(h):[];
-   let input=(yield {type:'decision',horse:publicHorse(h),forced:h.fatigue>=(A.q.autoRestFatigue??65),options:manualRows.map(publicRace),...(mandatoryTraining?{trainingOnly:true,trainingMonth:h.ageMonths-entryMonth+1}:{})})??{action:'auto'};
+   let input=(yield {type:'decision',horse:publicHorse(h),forced:h.fatigue>=(A.q.autoRestFatigue??65),options:manualRows.map(r=>({...publicRace(r),...(ui.rules==='r6'&&h.g1Wins>0&&['OP','L','REGULAR'].includes(R.gradeOf(r))?{stableAvoid:true}:{})})),...(mandatoryTraining?{trainingOnly:true,trainingMonth:h.ageMonths-entryMonth+1}:{})})??{action:'auto'};
    if(mandatoryTraining){
     if(input.action==='auto')input={action:'train-slot'};
     if(!['train','train-slot'].includes(input.action))throw Error('ENTRY_TRAINING_REQUIRED');
@@ -5402,9 +5402,13 @@ function* career(z,ui={}){
       plannedRest=true;
     }else{
     if(canRace || (campaign&&h.ageMonths>=29&&h.wins>0)){
-     const options0=canRace?raceOptions(h):[];
+     const rawOptions=canRace?raceOptions(h):[];
+     // Prototype stable routing, NOT an official eligibility ban. Manual races remain selectable.
+     const avoidLowGrade=ui.rules==='r6'&&h.g1Wins>0;
+     const options0=avoidLowGrade?rawOptions.filter(r=>['G1','G2','G3'].includes(R.gradeOf(r))):rawOptions;
      const plan=sys.choose(h,options0,lastRace,canRace)??sys.protect(h,options0,canRace)??sys.maiden(h,options0,canRace)??(campaign?campaign.plan(h,options0,lastRace,canRace):routePolicy.plan(h,options0,lastRace));
      let options=selectedByStable&&(!plan.options.length||plan.rest)?options0:plan.options;
+     if(avoidLowGrade)options=options.filter(r=>['G1','G2','G3'].includes(R.gradeOf(r)));
      if(CAL.adaptiveRoute&&!plan.system&&options.length>1&&R.gradeOf(options[0])!=='G1'&&h.history.length>=CAL.adaptiveRoute&&h.history.slice(-CAL.adaptiveRoute).every(r=>r.rank>3)){
        const score=r=>R.preScore(calRaceHorse(h),r)/Math.max(1,R.reference(r,Math.floor(h.ageMonths/12))/5*calNpcScale(r,Math.floor(h.ageMonths/12)));
        const candidates=options.slice(0,plan.attempts??4);
@@ -5606,8 +5610,9 @@ function publicHorse(h){
  return {rarity:h.rarity,growth:h.growthType,age:h.ageMonths,aptitude:structuredClone(h.aptitude),style:h.style,sex:h.sex??null,stats:structuredClone(h.abilities),fatigue:h.fatigue??0,condition:h.condition??100,mutation:!!h.mutationUsed,special:typeof h.special==='object'&&h.special?h.special.kind:(h.special?'UNREVEALED':null),starts:h.starts??0,wins:h.wins??0,top3:h.top3??0,prize:h.earnedYen??0,classIndex:classIndex(h.qualificationYen??0)};
 }
 function localHistoryRace(x){const row=playerCatalog.get(x.id);if(row)return publicRace(row);const r=publicRace({...x,id:x.id??'LOCAL-REG',grade:x.kind==='LOCAL_GRADED'?'G3':x.kind==='NAR_G1'?'G1':'regular',region:x.kind?.startsWith('RETURN_')?'JRA':'LOCAL_RESEARCH',distance:x.distance,surface:x.surface??'dirt'});r.name=x.kind==='RETURN_REGULAR'?'中央復帰・一般競走':x.kind==='LOCAL_GRADED'?'地方重賞':x.kind==='NAR_G1'?'交流最高格付':x.kind==='RETURN_NAMED'?'中央復帰・特別競走':'地方一般競走';return r;}
-function activeLastHistory(h){return h.history.map(x=>({month:x.ageMonths,rank:x.rank,prize:x.prizeYen,race:publicRace(playerCatalog.get(x.id)??{id:x.id,grade:x.grade,distance:Number(x.id.split('-').at(-1)),surface:x.id.includes('dirt')?'dirt':'turf',region:'JRA'})}));}
-function publicRace(r){let id=r.id??'LOCAL-REG',grade=String(r.grade??'regular').toUpperCase(),region=r.region==='JRA'?'中央':r.region==='NAR'||r.region==='LOCAL_RESEARCH'?'地方':'海外';const name=grade==='REGULAR'?(region==='地方'?'地方一般競走':'一般競走'):(region+' '+grade+' '+id.split('-').at(-1));return {id,name,grade,region,distance:r.distance,surface:r.surface,day:r.day??null,month:r.month??null};}
+function activeLastHistory(h){let qual=0,starts=0;return h.history.map(x=>{const c=classIndex(qual),age=Math.floor(x.ageMonths/12),month=x.ageMonths%12+1;const name=c===0?(starts===0&&(age===2||age===3&&month<=2)?'新馬':'未勝利'):undefined;const race=publicRace(playerCatalog.get(x.id)??{id:x.id,grade:x.grade,distance:Number(x.id.split('-').at(-1)),surface:x.id.includes('dirt')?'dirt':'turf',region:'JRA',classLevel:c,name});qual+=x.qualificationYen??0;starts++;return {month:x.ageMonths,rank:x.rank,prize:x.prizeYen,race};});}
+const RACE_NAMES={"JRA-001":"中山金杯","JRA-002":"フェアリーステークス","JRA-003":"京成杯","JRA-004":"アメリカジョッキークラブカップ","JRA-005":"根岸ステークス","JRA-006":"東京新聞杯","JRA-007":"クイーンカップ","JRA-008":"共同通信杯","JRA-009":"ダイヤモンドステークス","JRA-010":"フェブラリーステークス","JRA-011":"オーシャンステークス","JRA-012":"中山記念","JRA-013":"中山牝馬ステークス","JRA-014":"弥生賞ディープインパクト記念","JRA-015":"スプリングステークス","JRA-016":"フラワーカップ","JRA-017":"日経賞","JRA-018":"マーチステークス","JRA-019":"ダービー卿チャレンジトロフィー","JRA-020":"ニュージーランドトロフィー","JRA-021":"皐月賞","JRA-022":"福島牝馬ステークス","JRA-023":"青葉賞","JRA-024":"フローラステークス","JRA-025":"京王杯スプリングカップ","JRA-026":"エプソムカップ","JRA-027":"NHKマイルカップ","JRA-028":"新潟大賞典","JRA-029":"ヴィクトリアマイル","JRA-030":"優駿牝馬（オークス）","JRA-031":"東京優駿（日本ダービー）","JRA-032":"目黒記念","JRA-033":"安田記念","JRA-034":"函館スプリントステークス","JRA-035":"府中牝馬ステークス","JRA-036":"ラジオNIKKEI賞","JRA-037":"函館記念","JRA-038":"七夕賞","JRA-039":"函館2歳ステークス","JRA-040":"関屋記念","JRA-041":"アイビスサマーダッシュ","JRA-042":"クイーンステークス","JRA-043":"エルムステークス","JRA-044":"レパードステークス","JRA-045":"札幌記念","JRA-046":"新潟2歳ステークス","JRA-047":"キーンランドカップ","JRA-048":"新潟記念","JRA-049":"京成杯オータムハンデキャップ","JRA-050":"札幌2歳ステークス","JRA-051":"紫苑ステークス","JRA-052":"セントライト記念","JRA-053":"オールカマー","JRA-054":"スプリンターズステークス","JRA-055":"毎日王冠","JRA-056":"サウジアラビアロイヤルカップ","JRA-057":"アイルランドトロフィー","JRA-058":"富士ステークス","JRA-059":"アルテミスステークス","JRA-060":"天皇賞（秋）","JRA-061":"京王杯2歳ステークス","JRA-062":"アルゼンチン共和国杯","JRA-063":"武蔵野ステークス","JRA-064":"福島記念","JRA-065":"東京スポーツ杯2歳ステークス","JRA-066":"ジャパンカップ","JRA-067":"ステイヤーズステークス","JRA-068":"カペラステークス","JRA-069":"ターコイズステークス","JRA-070":"ホープフルステークス","JRA-071":"有馬記念","JRA-072":"京都金杯","JRA-073":"シンザン記念","JRA-074":"日経新春杯","JRA-075":"小倉牝馬ステークス","JRA-076":"プロキオンステークス","JRA-077":"シルクロードステークス","JRA-078":"きさらぎ賞","JRA-079":"京都記念","JRA-080":"阪急杯","JRA-081":"小倉大賞典","JRA-082":"チューリップ賞","JRA-083":"フィリーズレビュー","JRA-084":"金鯱賞","JRA-085":"ファルコンステークス","JRA-086":"阪神大賞典","JRA-087":"愛知杯","JRA-088":"毎日杯","JRA-089":"高松宮記念","JRA-090":"チャーチルダウンズカップ","JRA-091":"大阪杯","JRA-092":"阪神牝馬ステークス","JRA-093":"桜花賞","JRA-094":"アンタレスステークス","JRA-095":"マイラーズカップ","JRA-096":"ユニコーンステークス","JRA-097":"天皇賞（春）","JRA-098":"京都新聞杯","JRA-099":"平安ステークス","JRA-100":"葵ステークス","JRA-101":"宝塚記念","JRA-102":"しらさぎステークス","JRA-103":"北九州記念","JRA-104":"小倉記念","JRA-105":"東海ステークス","JRA-106":"CBC賞","JRA-107":"中京記念","JRA-108":"中京2歳ステークス","JRA-109":"セントウルステークス","JRA-110":"チャレンジカップ","JRA-111":"ローズステークス","JRA-112":"神戸新聞杯","JRA-113":"シリウスステークス","JRA-114":"京都大賞典","JRA-115":"スワンステークス","JRA-116":"秋華賞","JRA-117":"菊花賞","JRA-118":"ファンタジーステークス","JRA-119":"みやこステークス","JRA-120":"デイリー杯2歳ステークス","JRA-121":"エリザベス女王杯","JRA-122":"マイルチャンピオンシップ","JRA-123":"京都2歳ステークス","JRA-124":"京阪杯","JRA-125":"鳴尾記念","JRA-126":"チャンピオンズカップ","JRA-127":"中日新聞杯","JRA-128":"阪神ジュベナイルフィリーズ","JRA-129":"朝日杯フューチュリティステークス","JRA-130":"阪神カップ","JRA-131":"アイビーステークス","JRA-132":"萩ステークス","JRA-133":"ジュニアカップ","JRA-134":"紅梅ステークス","JRA-135":"若駒ステークス","JRA-136":"クロッカスステークス","JRA-137":"エルフィンステークス","JRA-138":"すみれステークス","JRA-139":"ヒヤシンスステークス","JRA-140":"マーガレットステークス","JRA-141":"アネモネステークス","JRA-142":"若葉ステークス","JRA-143":"忘れな草賞","JRA-144":"スイートピーステークス","JRA-145":"プリンシパルステークス","JRA-146":"橘ステークス","JRA-147":"鳳雛ステークス","JRA-148":"白百合ステークス","JRA-149":"すばるステークス","JRA-150":"淀短距離ステークス","JRA-151":"ニューイヤーステークス","JRA-152":"白富士ステークス","JRA-153":"洛陽ステークス","JRA-154":"仁川ステークス","JRA-155":"大阪城ステークス","JRA-156":"コーラルステークス","JRA-157":"東風ステークス","JRA-158":"六甲ステークス","JRA-159":"春雷ステークス","JRA-160":"福島民報杯","JRA-161":"京葉ステークス","JRA-162":"オアシスステークス","JRA-163":"ブリリアントステークス","JRA-164":"メトロポリタンステークス","JRA-165":"谷川岳ステークス","JRA-166":"栗東ステークス","JRA-167":"都大路ステークス","JRA-168":"安土城ステークス","JRA-169":"パラダイスステークス","JRA-170":"大沼ステークス","JRA-171":"札幌日経賞","JRA-172":"名鉄杯","JRA-173":"朱鷺ステークス","JRA-174":"BSN賞","JRA-175":"エニフステークス","JRA-176":"ポートアイランドステークス","JRA-177":"グリーンチャンネルカップ","JRA-178":"オパールステークス","JRA-179":"オクトーバーステークス","JRA-180":"ブラジルカップ","JRA-181":"新潟牝馬ステークス","JRA-182":"カシオペアステークス","JRA-183":"ルミエールオータムダッシュ","JRA-184":"まほろばステークス","JRA-185":"アンドロメダステークス","JRA-186":"オーロカップ","JRA-187":"福島民友カップ","JRA-188":"キャピタルステークス","JRA-189":"ラピスラズリステークス","JRA-190":"リゲルステークス","JRA-191":"師走ステークス","JRA-192":"ディセンバーステークス","JRA-193":"ベテルギウスステークス","ARC":"凱旋門賞","SAUDI":"サウジカップ","DWC":"ドバイワールドカップ","DSC":"ドバイシーマクラシック","DT":"ドバイターフ","DGS":"ドバイゴールデンシャヒーン","AQS":"アルクオーツスプリント","BC-JTS":"BCジュベナイルターフスプリント","BC-J":"BCジュベナイル","BC-JT":"BCジュベナイルターフ","BC-JF":"BCジュベナイルフィリーズ","BC-JFT":"BCジュベナイルフィリーズターフ","BC-FMS":"BCフィリー＆メアスプリント","BC-FMT":"BCフィリー＆メアターフ","BC-D":"BCディスタフ","BC-TS":"BCターフスプリント","BC-M":"BCマイル","BC-T":"BCターフ","BC-S":"BCスプリント","BC-DM":"BCダートマイル","BC-C":"BCクラシック","OP-01":"アルデバランステークス","OP-02":"大和ステークス","OP-03":"巴賞","OP-04":"関越ステークス","NAR-G1-01":"川崎記念","NAR-G1-02":"羽田盃","NAR-G1-03":"かしわ記念","NAR-G1-04":"東京ダービー","NAR-G1-05":"さきたま杯","NAR-G1-06":"帝王賞","NAR-G1-07":"ジャパンダートクラシック","NAR-G1-08":"マイルチャンピオンシップ南部杯","NAR-G1-09":"JBCクラシック","NAR-G1-10":"JBCスプリント","NAR-G1-11":"JBCレディスクラシック","NAR-G1-12":"全日本2歳優駿","NAR-G1-13":"東京大賞典"};
+function publicRace(r){let id=r.id??'LOCAL-REG',grade=String(r.grade??'regular').toUpperCase(),region=['JRA','中央'].includes(r.region)?'中央':['NAR','LOCAL_RESEARCH','地方'].includes(r.region)?'地方':'海外';const name=grade==='REGULAR'?(region==='地方'?'地方一般競走':(r.name&&r.name!=='REGULAR'?r.name:([ '新馬・未勝利','1勝クラス','2勝クラス','3勝クラス','オープン'][r.classLevel]??'一般競走'))):(RACE_NAMES[id]??(region+' '+grade+' '+id.split('-').at(-1)));return {id,name,grade,region,distance:r.distance,surface:r.surface,day:r.day??null,month:r.month??null};}
 function publicOrders(x){return Object.fromEntries(['popular','opening','middle','stretch','finish'].map(k=>[k,x[k].map(v=>v.id)]));}
 function publicResult(r){return {rank:r.rank,pop:r.pop,prize:r.prize,month:r.month};}
 const countRaces=R.named.length;

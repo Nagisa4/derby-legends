@@ -140,3 +140,26 @@ footer{background:#f8faf4;border-top:1px solid #cfdecd}
 
 /* Header actions: keep text contrast above the shared ghost-button theme. */
 header button.ghost{background:#285340;color:#fff;border:1px solid #719081}header button.ghost:hover{background:#386a50}
+
+/* R6: horse-first composition; the five reels retain their full touch target. */
+.scene-photo:before{display:none}
+.scene-photo img{object-fit:cover;object-position:center 55%}
+.farm-scene img{transform:scale(1.35);transform-origin:50% 53%}
+.training-scene img{transform:scale(1.12);transform-origin:50% 54%}
+.screen-farm,.screen-training-slot{gap:6px;padding-top:6px;padding-bottom:6px}
+.screen-farm .farm-scene,.screen-training-slot .training-scene{flex:1 1 150px;min-height:75px;max-height:360px}
+.screen-farm .farmcard,.screen-training-slot .farmcard{padding:7px 9px;gap:5px;min-height:0;flex:0 0 auto}
+.screen-farm .farmcard h2,.screen-training-slot .farmcard h2{font-size:15px}
+.screen-farm .slot-machine,.screen-training-slot .slot-machine{padding:5px 5px 4px}
+.screen-farm .reel,.screen-training-slot .reel{min-height:42px;height:clamp(42px,7.2dvh,60px);padding:3px 1px}
+.screen-farm .reel b,.screen-training-slot .reel b{font-size:clamp(20px,5.8vw,28px);line-height:1.1}
+.screen-farm .slotmessage,.screen-training-slot .slotmessage{font-size:10px;line-height:1.12;margin-top:4px}
+.screen-farm .farmcard>button,.screen-training-slot .farmcard>button{min-height:39px;padding:5px 8px}
+.screen-farm .abilities,.screen-training-slot .abilities{padding:6px 8px}
+.screen-farm .stats,.screen-training-slot .stats{margin:4px 0}
+.screen-farm .stat,.screen-training-slot .stat{padding:3px 2px}
+.screen-farm .stat strong,.screen-training-slot .stat strong{font-size:19px}
+.screen-farm .horsehead .thumb,.screen-training-slot .horsehead .thumb{width:40px;height:40px}
+.screen-farm .horsehead,.screen-training-slot .horsehead{padding:4px 7px}
+@media(max-height:640px){.screen-farm .farm-scene,.screen-training-slot .training-scene{min-height:55px;max-height:270px}.screen-farm .reel,.screen-training-slot .reel{min-height:35px;height:39px}.screen-farm .farmcard,.screen-training-slot .farmcard{gap:4px;padding:5px 7px}.screen-farm .horsehead .thumb,.screen-training-slot .horsehead .thumb{width:32px;height:32px}.screen-training-slot .summary div{padding:3px 2px}}
+@media(max-height:520px){.screen-farm .farm-scene,.screen-training-slot .training-scene{min-height:28px;max-height:160px}.screen-farm .farmcard>button,.screen-training-slot .farmcard>button{min-height:32px}.screen-farm .stat strong,.screen-training-slot .stat strong{font-size:15px}}
