@@ -133,7 +133,7 @@ const condition=R.weatherRace(race,r),rr=R.runRace(field,condition,r),rank=rr.fi
   const yen=R.program.prize(race.id,rank).amount;assert(Number.isSafeInteger(yen)&&yen>=0);
   return {rr,rank,yen,condition};
  }
- function* career(original,route,z,ui={}){
+ function* career(original,route,z,ui={},balance=null){
   if(!P)return;
   const farm=['FARM_LOCAL','FARM_DEADLINE_LOCAL'].includes(route);
   const central=['CENTRAL_UNWON_RETIRED','CENTRAL_UNWON_LOCAL'].includes(route)&&P.centralMin!==null&&P.centralMin!==undefined&&A.total(original)>=P.centralMin&&(!P.dirtFit||!original.aptitude.weak.includes('dirt'))&&(P.centralChance===undefined||A.rng(A.baseSeed(z)^0x3312bd81)()<P.centralChance);
@@ -153,7 +153,10 @@ const condition=R.weatherRace(race,r),rr=R.runRace(field,condition,r),rank=rr.fi
    if(Q?.returnEnabled&&!returned&&m<=Q.returnMaxAge&&wins>=Q.returnWins&&history.length>=(Q.minLocalStarts??0)&&gradeStarts>=(Q.minLocalGradeAttempts??0)&&A.total(calRaceHorse(h))>=Q.returnTotal&&history.slice(-4).filter(x=>x.rank<=3).length>=2&&h.fatigue<=Q.returnFatigue){
     returned=true;returnMonth=m;inc(postSummary,'returned');inc(postSummary.returnByAge,String(age));last=m;qual=(Q.returnClass??1)===1?Math.max(4000000,Math.min(5000000,wins*1500000)):(Q.returnClass===2?6000000:11000000);
    }
-   if(m>start&&(P.variableGap?m-last>=P.gap&&(m-last>=3||h.fatigue<30):(m-start)%P.gap===0)&&h.fatigue<55){
+   const localCanRace=m>start&&(P.variableGap?m-last>=P.gap&&(m-last>=3||h.fatigue<30):(m-start)%P.gap===0)&&h.fatigue<55;
+   const localChoice=balance&&ui.interactiveLocal&&localCanRace?((yield {type:'local-decision',horse:localBefore})??{action:'local-race'}).action:'local-race';
+   if(!['local-race','local-train','local-rest','auto'].includes(localChoice))throw Error('INVALID_LOCAL_ACTION');
+   if(localCanRace&&(localChoice==='local-race'||localChoice==='auto')){
     last=m;
     const dist=bandDistance[h.aptitude.primaryDistance];
     let race={grade:'regular',classLevel:level,region:'LOCAL_RESEARCH',surface:'dirt',distance:dist,minAge:age,maxAge:age,month:m%12+1};
@@ -198,13 +201,15 @@ const condition=R.weatherRace(race,r),rr=R.runRace(field,condition,r),rank=rr.fi
     }
     level=Math.min(3,Math.floor((Q?localOrdWins:wins)/2));h.fatigue=Math.max(0,Math.min(100,h.fatigue+18+(Q&&kind!=='LOCAL_ORDINARY'&&kind!=='RETURN_REGULAR'?6:0)-S.recovery(h)));
     yield {type:'race',horse:localHorse(h,starts,wins,top3,prize),race:{id:race.id??'LOCAL-REG',name:kind==='RETURN_REGULAR'?'中央復帰・一般競走':kind==='LOCAL_GRADED'?'地方重賞':kind==='NAR_G1'?'交流最高格付':kind==='RETURN_NAMED'?'中央復帰・特別競走':'地方一般競走',grade:R.gradeOf(race),region:returned?'中央':'地方',distance:race.distance,surface:race.surface},condition:result.condition,orders:Object.fromEntries(['popular','opening','middle','stretch','finish'].map(k=>[k,rr[k].map(v=>v.id)])),result:{rank,pop:rr.popular.findIndex(v=>v.id===1)+1,prize:yen,month:m},active:!!rr.finish.find(v=>v.id===1)?.specialActivated};
+   }else if(localChoice==='local-rest'){
+    h.fatigue=Math.max(0,h.fatigue-25);
    }else{
-    localTrained=true;const k=A.K[Math.floor(r()*5)];A.increase(h,k,(3+4*r())*calAgeFactor(h,age));h.fatigue=Math.max(0,h.fatigue-10);
+    localTrained=true;const k=A.K[Math.floor(r()*5)];A.increase(h,k,(3+4*r())*(balance?.localScale??1)*calAgeFactor(h,age));h.fatigue=Math.max(0,h.fatigue-10);
    }
    A.rareEvent(h,z,m,summary.rare);specialize(h,z);h.ageMonths++;
-   for(const k of A.K)A.increase(h,k,2.8*P.growth*calAgeFactor(h,age)*A.growthMultiplier(h,A.p,k)*Math.pow(h.caps[k]/200,1.35));
+   for(const k of A.K)A.increase(h,k,2.8*P.growth*(balance?.localScale??1)*calAgeFactor(h,age)*A.growthMultiplier(h,A.p,k)*Math.pow(h.caps[k]/200,1.35));
    h.fatigue=Math.max(0,h.fatigue-15);h.condition=100-h.fatigue*.5;A.checkHorse(h);
-   if(localTrained&&ui.interactiveLocal)yield {type:"month",horse:localHorse(h,starts,wins,top3,prize),beforeHorse:localBefore,action:"train",local:true};
+   if(ui.interactiveLocal&&(localTrained||localChoice==='local-rest'))yield {type:"month",horse:localHorse(h,starts,wins,top3,prize),beforeHorse:localBefore,action:localTrained?"train":"rest",local:true};
   }
   assert.equal(history.filter(x=>x.rank===1).length,wins);assert.equal(history.reduce((s,x)=>s+x.prizeYen,0),prize);
   for(const o of [summary,origin,star]){inc(o,'starters',+(starts>0));inc(o,'winners',+(wins>0));inc(o,'starts',starts);inc(o,'wins',wins);inc(o,'prizeYen',prize);}
@@ -1668,7 +1673,8 @@ function rareEvent(h,i,age,stats){
  }
 }
 
-function farm(h,i,slotMax,slow,stats=null,trace=null){
+function farm(h,i,slotMax,slow,stats=null,trace=null,balance=null){
+ const farmScale=balance?.farmScale??1,entryTotal=balance?.entryTotal??C.entryTotal,localTotal=balance?.localTotal??C.localTotal;
  const snap=h=>structuredClone({month:h.ageMonths,abilities:h.abilities,caps:h.caps,mutation:h.mutationUsed,special:h.special});
  h=clone(h);
 
@@ -1719,7 +1725,7 @@ function farm(h,i,slotMax,slow,stats=null,trace=null){
    }
 
    rolls[n]++;
-   const gain=increase(h,k,n);slotGain+=gain;
+   const gain=increase(h,k,n*farmScale);slotGain+=gain;
    if(trace){raw[k]=n;actual[k]=gain;}
   }
 
@@ -1731,7 +1737,7 @@ function farm(h,i,slotMax,slow,stats=null,trace=null){
   for(const k of K){
    increase(
     h,k,
-    farmP.growth.naturalGain*
+    farmP.growth.naturalGain*farmScale*
     growthMultiplier(h,farmP,k)
    );
   }
@@ -1739,7 +1745,7 @@ function farm(h,i,slotMax,slow,stats=null,trace=null){
   if(trace)trace.push({phase:'FARM',month:h.ageMonths-1,before,raw,actual,afterSlot,afterEvent,after:snap(h)});
   if(
    h.ageMonths>=C.earliestEntry &&
-   total(h)>=C.entryTotal
+   total(h)>=entryTotal
   ){
    outcome=h.ageMonths<C.deadline
     ?'central':'deadline';
@@ -1749,7 +1755,7 @@ function farm(h,i,slotMax,slow,stats=null,trace=null){
  }
 
  if(!outcome){
-  outcome=total(h)>=C.localTotal
+  outcome=total(h)>=localTotal
    ?'local':'retired';
  }
 
@@ -5227,7 +5233,10 @@ function careerGroup(g,h,route){
  a.special+=Number(Boolean(h.special));
 }
 const local=createLocal({A,R,CAL,calAgeFactor,calRaceHorse,specialize,calNpcScale});
+const BIRTH_FARM_BALANCE_R3=Object.freeze({farmScale:1.35,entryTotal:285,localTotal:211,centralScale:.94,localScale:.94});
 function* career(z,ui={}){
+ const balance=ui.balance==='farm-r3'?BIRTH_FARM_BALANCE_R3:null;
+ const centralScale=balance?.centralScale??1;
  assert(Number.isSafeInteger(z)&&z>=0&&z<=4294967295);
  CAL.traceSeeds=[z]; traces.length=0;
 
@@ -5256,14 +5265,14 @@ function* career(z,ui={}){
  )()<F.slowRates[initial.rarity-1];
 
  const f=A.farm(
-  initial,z,F.slotMax,slow,events,activeTrace?.farm
+  initial,z,F.slotMax,slow,events,activeTrace?.farm,balance
  );
 
  farmRoutes[f.outcome]++;
 
  const h=f.h;
  for(const step of activeTrace.farm.filter(x=>x.phase==='FARM')){
-  yield {type:'farm',horse:publicHorse({...initial,...step.before,ageMonths:step.month,special:step.before.special,mutationUsed:step.before.mutation}),slot:structuredClone(step.raw),after:publicHorse({...initial,...step.after,ageMonths:step.month+1,special:step.after.special,mutationUsed:step.after.mutation}),event:step.before.mutation!==step.after.mutation?'mutation':step.before.special!==step.after.special?'special':null};
+  yield {type:'farm',horse:publicHorse({...initial,...step.before,ageMonths:step.month,special:step.before.special,mutationUsed:step.before.mutation}),slot:balance?Object.fromEntries(K.map(k=>[k,Math.max(0,Math.floor(step.after.abilities[k])-Math.floor(step.before.abilities[k]))])):structuredClone(step.raw),after:publicHorse({...initial,...step.after,ageMonths:step.month+1,special:step.after.special,mutationUsed:step.after.mutation}),event:step.before.mutation!==step.after.mutation?'mutation':step.before.special!==step.after.special?'special':null};
  }
 
 
@@ -5426,7 +5435,7 @@ function* career(z,ui={}){
      counters.centralTrainingGain+=
       A.increase(
        h,k,
-       (4+8*trainRng())*CAL.training*calAgeFactor(h,Math.floor(h.ageMonths/12))*
+       (4+8*trainRng())*CAL.training*centralScale*calAgeFactor(h,Math.floor(h.ageMonths/12))*
        A.growthMultiplier(h,A.p,k)
       );
 
@@ -5458,7 +5467,7 @@ function* career(z,ui={}){
     counters.centralNaturalGain+=
      A.increase(
       h,k,
-      F.naturalGain*calAgeFactor(h,Math.floor((h.ageMonths-1)/12))*
+      F.naturalGain*centralScale*calAgeFactor(h,Math.floor((h.ageMonths-1)/12))*
       A.growthMultiplier(h,A.p,k)*
       potential
      );
@@ -5566,7 +5575,7 @@ function* career(z,ui={}){
  ]){
   careerGroup(g,h,route);
  }
- personality.career(h,route,z);const lc=yield* local.career(h,route,z,ui);
+ personality.career(h,route,z);const lc=yield* local.career(h,route,z,ui,balance);
  if(CAL.playerStudy){
   const reg={},grades={},first={};let turfG1=0;
   for(const a of h.history){
