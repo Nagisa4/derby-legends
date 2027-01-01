@@ -47,3 +47,21 @@ main.fit-compact{gap:4px;padding:5px 8px}
 .actioncard .race-invite+.actions{margin-top:5px}
 .fit-compact .race-invite{padding:5px 7px;gap:2px}.fit-compact .race-invite small{font-size:9px}
 @media(max-height:640px){.race-invite{padding:5px 8px;gap:2px}.race-invite strong{font-size:13px}.race-invite small{font-size:9px}}
+
+/* R4: full horse composition, compact farm scene and physical goal line. */
+.cut-1 .story-picture{background-size:contain;background-position:center;background-color:#dce7db}
+.cut-1 .story-picture:after{background:none}
+.farm-photo{flex:1 1 90px;min-height:45px;max-height:250px;position:relative;overflow:hidden;border-radius:11px;border:1px solid #d2decf;background:#dbe6d7}
+.farm-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.farm-photo span{position:absolute;bottom:6px;left:8px;color:white;background:#214332c9;border-radius:5px;padding:3px 7px;font-size:10px;font-weight:750}
+.screen-farm .farmcard{flex:0 0 auto;min-height:0}
+.local-photo{min-height:60px;max-height:35%}
+.lane .line{border-right:0;overflow:hidden;isolation:isolate}
+.lane .line:after{content:'';position:absolute;top:0;bottom:0;left:80%;width:4px;transform:translateX(-50%);background:repeating-linear-gradient(to bottom,#283f31 0,#283f31 4px,#fff 4px,#fff 8px);z-index:1;pointer-events:none}
+.runner,.runner.player{z-index:2}
+.race-track.ended .runner{max-height:55px}
+@keyframes gallop{0%{transform:translateY(1px)}100%{transform:translateY(-2px)}}
+@media(min-width:650px){.race-track.ended .runner{max-height:59px}}
+@media(max-height:640px){.farm-photo{min-height:35px;max-height:155px}.screen-farm .farmcard{min-height:0}.farm-photo span{bottom:3px;left:4px;font-size:9px}}
+@media(max-height:520px){.farm-photo{min-height:26px;max-height:90px}}
+.fit-compact .screen-farm .farmcard,.screen-farm.fit-compact .farmcard{min-height:0}

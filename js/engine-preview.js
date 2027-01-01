@@ -140,7 +140,7 @@ const condition=R.weatherRace(race,r),rr=R.runRace(field,condition,r),rank=rr.fi
   if(!(farm||central))return;
   const h=structuredClone(original),r=A.rng(A.baseSeed(z)^0x579bcf14);assert.equal(h.wins,0);
   yield {type:"transfer",horse:localHorse(h),route};
-  const start=h.ageMonths;let last=start;let starts=0,wins=0,top3=0,prize=0,level=0;const history=[];
+  const start=h.ageMonths;const simpleLocal=ui.rules==='r4';let milestoneShown=false;let last=start;let starts=0,wins=0,top3=0,prize=0,level=0;const history=[];
   let returned=false,returnMonth=null,returnWins=0,returnStarts=0,localOrdWins=0,gradeStarts=0,gradeWins=0,narStarts=0,narWins=0,returnGradeStarts=0,returnGradeWins=0,localRegularStarts=0,lastNamed=-100,qual=0;
   const routeRng=Q?A.rng(A.baseSeed(z)^0x3e14dd27):null;
   const origin=summary.byOrigin[route]??={n:0,starters:0,winners:0,starts:0,wins:0,prizeYen:0};
@@ -154,7 +154,7 @@ const condition=R.weatherRace(race,r),rr=R.runRace(field,condition,r),rank=rr.fi
     returned=true;returnMonth=m;inc(postSummary,'returned');inc(postSummary.returnByAge,String(age));last=m;qual=(Q.returnClass??1)===1?Math.max(4000000,Math.min(5000000,wins*1500000)):(Q.returnClass===2?6000000:11000000);
    }
    const localCanRace=m>start&&(P.variableGap?m-last>=P.gap&&(m-last>=3||h.fatigue<30):(m-start)%P.gap===0)&&h.fatigue<55;
-   const localChoice=balance&&ui.interactiveLocal&&localCanRace?((yield {type:'local-decision',horse:localBefore})??{action:'local-race'}).action:'local-race';
+   const localChoice=!simpleLocal&&balance&&ui.interactiveLocal&&localCanRace?((yield {type:'local-decision',horse:localBefore})??{action:'local-race'}).action:'local-race';
    if(!['local-race','local-train','local-rest','auto'].includes(localChoice))throw Error('INVALID_LOCAL_ACTION');
    if(localCanRace&&(localChoice==='local-race'||localChoice==='auto')){
     last=m;
@@ -200,7 +200,7 @@ const condition=R.weatherRace(race,r),rr=R.runRace(field,condition,r),rank=rr.fi
      if(rank===1)qual+=kind==='LOCAL_ORDINARY'?1500000:kind==='LOCAL_GRADED'?2500000:kind==='RETURN_REGULAR'?(R.catalog.regular[['','one','two','three'][race.classLevel]].qual??5000000):Math.max(2000000,Math.round(yen*.3));
     }
     level=Math.min(3,Math.floor((Q?localOrdWins:wins)/2));h.fatigue=Math.max(0,Math.min(100,h.fatigue+18+(Q&&kind!=='LOCAL_ORDINARY'&&kind!=='RETURN_REGULAR'?6:0)-S.recovery(h)));
-    yield {type:'race',horse:localHorse(h,starts,wins,top3,prize),race:{id:race.id??'LOCAL-REG',name:kind==='RETURN_REGULAR'?'中央復帰・一般競走':kind==='LOCAL_GRADED'?'地方重賞':kind==='NAR_G1'?'交流最高格付':kind==='RETURN_NAMED'?'中央復帰・特別競走':'地方一般競走',grade:R.gradeOf(race),region:returned?'中央':'地方',distance:race.distance,surface:race.surface},condition:result.condition,orders:Object.fromEntries(['popular','opening','middle','stretch','finish'].map(k=>[k,rr[k].map(v=>v.id)])),result:{rank,pop:rr.popular.findIndex(v=>v.id===1)+1,prize:yen,month:m},active:!!rr.finish.find(v=>v.id===1)?.specialActivated};
+    if(!simpleLocal)yield {type:'race',horse:localHorse(h,starts,wins,top3,prize),race:{id:race.id??'LOCAL-REG',name:kind==='RETURN_REGULAR'?'中央復帰・一般競走':kind==='LOCAL_GRADED'?'地方重賞':kind==='NAR_G1'?'交流最高格付':kind==='RETURN_NAMED'?'中央復帰・特別競走':'地方一般競走',grade:R.gradeOf(race),region:returned?'中央':'地方',distance:race.distance,surface:race.surface},condition:result.condition,orders:Object.fromEntries(['popular','opening','middle','stretch','finish'].map(k=>[k,rr[k].map(v=>v.id)])),result:{rank,pop:rr.popular.findIndex(v=>v.id===1)+1,prize:yen,month:m},active:!!rr.finish.find(v=>v.id===1)?.specialActivated};
    }else if(localChoice==='local-rest'){
     h.fatigue=Math.max(0,h.fatigue-25);
    }else{
@@ -209,7 +209,10 @@ const condition=R.weatherRace(race,r),rr=R.runRace(field,condition,r),rank=rr.fi
    A.rareEvent(h,z,m,summary.rare);specialize(h,z);h.ageMonths++;
    for(const k of A.K)A.increase(h,k,2.8*P.growth*(balance?.localScale??1)*calAgeFactor(h,age)*A.growthMultiplier(h,A.p,k)*Math.pow(h.caps[k]/200,1.35));
    h.fatigue=Math.max(0,h.fatigue-15);h.condition=100-h.fatigue*.5;A.checkHorse(h);
-   if(ui.interactiveLocal&&(localTrained||localChoice==='local-rest'))yield {type:"month",horse:localHorse(h,starts,wins,top3,prize),beforeHorse:localBefore,action:localTrained?"train":"rest",local:true};
+   if(!simpleLocal&&ui.interactiveLocal&&(localTrained||localChoice==='local-rest'))yield {type:"month",horse:localHorse(h,starts,wins,top3,prize),beforeHorse:localBefore,action:localTrained?"train":"rest",local:true};
+   if(simpleLocal&&!milestoneShown&&h.ageMonths>=Math.max(start+1,Math.floor((start+72)/2))&&h.ageMonths<72){
+    milestoneShown=true;yield {type:'local-progress',horse:localHorse(h,starts,wins,top3,prize),returned};
+   }
   }
   assert.equal(history.filter(x=>x.rank===1).length,wins);assert.equal(history.reduce((s,x)=>s+x.prizeYen,0),prize);
   for(const o of [summary,origin,star]){inc(o,'starters',+(starts>0));inc(o,'winners',+(wins>0));inc(o,'starts',starts);inc(o,'wins',wins);inc(o,'prizeYen',prize);}
@@ -5340,11 +5343,12 @@ function* career(z,ui={}){
    A.baseSeed(z)^0x4a731df5
   );
 
-  let lastRace=-100;let lastTrain=h.ageMonths;
+  let lastRace=-100;let lastTrain=h.ageMonths;const entryMonth=h.ageMonths;
 
   while(h.ageMonths<F.retirement){
+   const mandatoryTraining=ui.rules==='r4'&&h.ageMonths<entryMonth+2;
    if(
-    h.ageMonths>=F.deadline&&h.wins===0
+    !mandatoryTraining&&h.ageMonths>=F.deadline&&h.wins===0
    ){
     const policy=CAL.careerPolicy;
     if(h.studyDeadline===undefined){
@@ -5365,9 +5369,13 @@ function* career(z,ui={}){
    let tracePlan=null,traceKey=null;
    let raced=false,plannedRest=false,forcedRest=false,splitRecovery=0;const playPre=h.fatigue;
    Deep.nextMonth(h,lastRace,calGap(h),A.q);
-   const allowedRace=h.fatigue<(A.q.autoRestFatigue??65)&&h.ageMonths>=29&&h.ageMonths-lastRace>=calGap(h);
+   const allowedRace=!mandatoryTraining&&h.fatigue<(A.q.autoRestFatigue??65)&&h.ageMonths>=29&&h.ageMonths-lastRace>=calGap(h);
    const manualRows=allowedRace?raceOptions(h):[];
-   const input=(yield {type:'decision',horse:publicHorse(h),forced:h.fatigue>=(A.q.autoRestFatigue??65),options:manualRows.map(publicRace)})??{action:'auto'};
+   let input=(yield {type:'decision',horse:publicHorse(h),forced:h.fatigue>=(A.q.autoRestFatigue??65),options:manualRows.map(publicRace),...(mandatoryTraining?{trainingOnly:true,trainingMonth:h.ageMonths-entryMonth+1}:{})})??{action:'auto'};
+   if(mandatoryTraining){
+    if(input.action==='auto')input={action:'train-slot'};
+    if(!['train','train-slot'].includes(input.action))throw Error('ENTRY_TRAINING_REQUIRED');
+   }
    const selectedByStable=input.action==='stable-race';
    const manualTrain=input.action==='train-slot'||input.action==='train'&&K.includes(input.stat);
    const manualRest=input.action==='rest';
