@@ -137,3 +137,6 @@ footer{background:#f8faf4;border-top:1px solid #cfdecd}
 @media(max-height:520px){.scene-photo{min-height:20px;max-height:80px}.training-scene{min-height:20px;max-height:50px}.screen-farm .farm-scene{max-height:85px}.horsehead{padding:2px 4px}.recent-actions{display:none}.scene-photo .scene-caption{display:none}}
 .fit-compact .farmcard{min-height:0}.fit-compact .auto-planning{gap:3px;padding:4px 6px}.fit-compact .auto-planning strong{font-size:13px}.fit-compact .recent-actions{gap:1px;padding:2px 0}.fit-compact .recent-row{padding:2px 0}.fit-compact .outcome{gap:4px}.fit-compact .outcome-head h2{font-size:15px}.fit-compact .condition-change div{padding:2px 4px}.fit-compact .stat-delta{font-size:9px}
 @media(prefers-reduced-motion:reduce){.live-label i,.mode-indicator.live:before{animation:none}.auto-progress i{animation:none;transform:scaleX(.6)}}
+
+/* Header actions: keep text contrast above the shared ghost-button theme. */
+header button.ghost{background:#285340;color:#fff;border:1px solid #719081}header button.ghost:hover{background:#386a50}
